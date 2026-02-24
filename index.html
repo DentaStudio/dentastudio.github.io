@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dental Studio - Light Mode & Branding</title>
+    <style>
+        /* --- CSS VARIABLES FOR THEMING --- */
+        :root {
+            --bg-body: #f0f2f5;
+            --bg-panel: #ffffff;
+            --text-main: #333333;
+            --text-muted: #666666;
+            --border-color: #cccccc;
+            --btn-bg: #e0e0e0;
+            --btn-hover: #d5d5d5;
+            --btn-text: #333333;
+            --accent-title: #1976d2;
+            --input-bg: #ffffff;
+            --stats-bg: #f9f9f9;
+            --stats-text: #1976d2;
+        }
+
+        [data-theme="dark"] {
+            --bg-body: #222222;
+            --bg-panel: #333333;
+            --text-main: #ffffff;
+            --text-muted: #aaaaaa;
+            --border-color: #555555;
+            --btn-bg: #444444;
+            --btn-hover: #555555;
+            --btn-text: #ffffff;
+            --accent-title: #ffeb3b;
+            --input-bg: #222222;
+            --stats-bg: #1a1a1a;
+            --stats-text: #00ff00;
+        }
+
+        body { margin: 0; overflow: hidden; background-color: var(--bg-body); font-family: sans-serif; color: var(--text-main); transition: background-color 0.3s; }
+        
+        #draw-canvas { position: absolute; top: 0; left: 0; z-index: 50; pointer-events: none; }
+        
+        /* Top Right Branding & Theme Controls */
+        #top-right-controls { position: absolute; top: 15px; right: 20px; z-index: 100; display: flex; align-items: center; gap: 15px; }
+        .theme-btn { background: var(--btn-bg); color: var(--btn-text); border: 1px solid var(--border-color); padding: 6px 12px; border-radius: 4px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .theme-btn:hover { background: var(--btn-hover); }
+
+        /* UI Panel */
+        #ui-container { position: absolute; top: 10px; left: 10px; background: var(--bg-panel); padding: 15px; border-radius: 8px; z-index: 100; border: 1px solid var(--border-color); width: 320px; max-height: 90vh; overflow-y: auto; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: background-color 0.3s, border-color 0.3s; }
+        
+        h3 { margin-top: 0; margin-bottom: 10px; color: var(--accent-title); transition: color 0.3s; }
+        .section { margin-bottom: 15px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; transition: border-color 0.3s; }
+        .instructions { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; line-height: 1.4; transition: color 0.3s; }
+        
+        button { margin-top: 8px; cursor: pointer; padding: 10px; width: 100%; background: var(--btn-bg); color: var(--btn-text); border: 1px solid var(--border-color); border-radius: 4px; font-weight: bold; transition: 0.2s; }
+        button:hover { background: var(--btn-hover); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        button.action-btn { background: #1976d2; border-color: #115293; color: #ffffff; }
+        button.action-btn:hover { background: #1565c0; }
+        button.danger-btn { background: #d32f2f; border-color: #b71c1c; color: #ffffff; }
+        button.danger-btn:hover { background: #b71c1c; }
+        button.splint-btn { background: #00796b; border-color: #004d40; color: #ffffff; }
+        button.splint-btn:hover { background: #004d40; }
+        button.mode-btn { padding: 12px; font-size: 13px; }
+        
+        label { font-size: 12px; display: block; margin-bottom: 5px; color: var(--text-muted); transition: color 0.3s;}
+        input[type="range"] { width: 100%; cursor: pointer; margin-bottom: 5px; }
+        select { width: 100%; padding: 8px; background: var(--input-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 4px; margin-bottom: 5px; transition: 0.3s;}
+
+        #stats-box { background: var(--stats-bg); padding: 10px; border-radius: 4px; font-family: monospace; font-size: 11px; color: var(--stats-text); line-height: 1.5; margin-bottom: 10px; border: 1px solid var(--border-color); transition: 0.3s; }
+        .stat-row { display: flex; justify-content: space-between; }
+        
+        #overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 200; align-items: center; justify-content: center; flex-direction: column; }
+        .spinner { border: 4px solid #444; border-top: 4px solid #1976d2; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+    
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <!-- Transparent Canvas for Trimming -->
+    <canvas id="draw-canvas"></canvas>
+
+    <!-- Logo and Theme Controls -->
+    <div id="top-right-controls">
+        <button id="theme-toggle" class="theme-btn">🌙 Dark Mode</button>
+        <img src="https://lh3.googleusercontent.com/d/1j9MiwrIOp6P-_SMjP7KO-cBrGkfy4zBc" alt="Pac-Dent Logo" style="height: 35px; border-radius: 4px; background: white; padding: 2px;">
+    </div>
+
+    <div id="overlay">
+        <div class="spinner"></div>
+        <div id="overlay-text" style="color:white; font-weight:bold;">Processing...</div>
+    </div>
+
+    <div id="ui-container">
+        <h3>Dental Studio <span style="font-size:10px; opacity:0.6">v8.1</span></h3>
+        
+        <div id="stats-box">
+            <div class="stat-row"><span>Status:</span> <span id="stat-status" style="font-weight:bold;">Awaiting Scan</span></div>
+            <div class="stat-row"><span>Triangles:</span> <span id="stat-tris">0</span></div>
+        </div>
+
+        <div class="section">
+            <label>1. Load & Orient Scan (STL)</label>
+            <input type="file" id="file-upload" accept=".stl" style="width: 100%;">
+            <div class="instructions" style="margin-top: 5px;">Use the rings to orient the scan (Teeth facing UP).</div>
+        </div>
+
+        <!-- WORKFLOW SELECTION -->
+        <div class="section" id="workflow-section" style="display:none;">
+            <label>2. Select Workflow</label>
+            <div style="display:flex; gap: 5px;">
+                <button id="btn-mode-model" class="mode-btn">Create Solid Model</button>
+                <button id="btn-mode-splint" class="mode-btn">Create Splint</button>
+            </div>
+        </div>
+
+        <div class="section" id="pre-trim-section" style="display:none;">
+            <label>3. Freeform Trim (Cleanup)</label>
+            <div class="instructions">Draw over artifacts to slice them away.</div>
+            <select id="trim-mode" style="margin-bottom: 5px;">
+                <option value="remove" selected>Remove Inside (Delete Selection)</option>
+                <option value="keep">Keep Inside (Delete Everything Else)</option>
+            </select>
+            <button id="btn-draw" class="action-btn">Start Drawing</button>
+            <div style="display:flex; gap: 5px;">
+                <button id="btn-trim-exec" class="danger-btn" disabled>Execute Cut</button>
+                <button id="btn-trim-clear" disabled>Clear</button>
+            </div>
+        </div>
+
+        <div class="section" id="splint-section" style="display:none;">
+            <label>4. Splint Generation</label>
+            <div class="instructions"><b>Click</b> to place points along the teeth margin. <b>Drag</b> to rotate the camera.</div>
+            <div style="display:flex; gap: 5px;">
+                <button id="btn-splint-points" class="action-btn">Place Path Points</button>
+                <button id="btn-splint-clear" class="danger-btn" disabled>Clear Path</button>
+            </div>
+            
+            <div style="margin-top:10px; padding: 10px; background: var(--stats-bg); border: 1px solid var(--border-color); border-radius: 4px;">
+                <label>Buccal/Lingual Width: <span id="splint-width-val">6.0</span> mm</label>
+                <input type="range" id="splint-width" min="3" max="15" step="0.5" value="6.0">
+                
+                <label style="color:var(--accent-title); font-weight:bold;">Margin Depth (Vertical): <span id="splint-depth-val">0.0</span> mm</label>
+                <input type="range" id="splint-depth" min="0" max="2" step="0.1" value="0.0">
+                
+                <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 10px 0;">
+
+                <label>Shell Thickness: <span id="splint-thick-val">2.0</span> mm</label>
+                <input type="range" id="splint-thick" min="0.1" max="4.0" step="0.1" value="2.0">
+
+                <label>Surface Smoothness: <span id="splint-smooth-val">15</span> Iters</label>
+                <input type="range" id="splint-smooth" min="0" max="40" step="1" value="15">
+            </div>
+            <button id="btn-splint-generate" class="splint-btn" disabled>Generate Splint</button>
+        </div>
+
+        <div class="section" id="base-section" style="display:none;">
+            <label>4. Generate Solid Base</label>
+            <button id="process-btn" class="action-btn">Solidify Model Base</button>
+            <div id="depth-controls" style="display:none; margin-top:10px;">
+                <label>Base Extension: <span id="depth-val">2.0</span> mm</label>
+                <input type="range" id="depth-slider" min="0.5" max="10.0" step="0.1" value="2.0">
+            </div>
+        </div>
+
+        <div class="section" id="export-section" style="display:none; border-bottom: none;">
+            <label>5. Print-Ready Export</label>
+            <select id="export-target">
+                <option value="both">Export All Visible</option>
+                <option value="splint">Export Splint Only</option>
+                <option value="model">Export Base Model Only</option>
+            </select>
+            <select id="quality-select">
+                <option value="0">Original (No Compression)</option>
+                <option value="0.05">Light Compression</option>
+                <option value="0.1" selected>Standard Compression</option>
+            </select>
+            <button id="export-btn" class="action-btn" style="background: #388e3c; border-color: #2e7d32;">Save Solid STL</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { TransformControls } from 'three/addons/controls/TransformControls.js';
+        import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+        import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+
+        // --- SCENE SETUP (Default Light Mode) ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf0f2f5); // Light mode bg
+        
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 80, 120); 
+        camera.lookAt(0, 0, 0);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+        
+        const orbit = new OrbitControls(camera, renderer.domElement);
+        orbit.target.set(0, 0, 0);
+        
+        scene.add(new THREE.AmbientLight(0xffffff, 0.8)); // Slightly brighter ambient for light mode
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(10, 50, 20);
+        scene.add(dirLight);
+        
+        // Light mode grid
+        let gridHelper = new THREE.GridHelper(100, 20, 0x888888, 0xdddddd);
+        gridHelper.position.y = 0;
+        scene.add(gridHelper);
+
+        const transformControl = new TransformControls(camera, renderer.domElement);
+        transformControl.setMode('rotate');
+        transformControl.addEventListener('dragging-changed', (e) => orbit.enabled = !e.value);
+        scene.add(transformControl);
+
+        // --- THEME TOGGLE LOGIC ---
+        const themeBtn = document.getElementById('theme-toggle');
+        themeBtn.addEventListener('click', () => {
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const currGridY = gridHelper.position.y; // Preserve grid height
+            
+            if (isDark) {
+                // Switch to Light
+                document.documentElement.removeAttribute('data-theme');
+                themeBtn.innerText = "🌙 Dark Mode";
+                scene.background.setHex(0xf0f2f5);
+                
+                scene.remove(gridHelper);
+                gridHelper = new THREE.GridHelper(100, 20, 0x888888, 0xdddddd);
+                gridHelper.position.y = currGridY;
+                scene.add(gridHelper);
+            } else {
+                // Switch to Dark
+                document.documentElement.setAttribute('data-theme', 'dark');
+                themeBtn.innerText = "☀️ Light Mode";
+                scene.background.setHex(0x222222);
+                
+                scene.remove(gridHelper);
+                gridHelper = new THREE.GridHelper(100, 20, 0xffff00, 0x444444);
+                gridHelper.position.y = currGridY;
+                scene.add(gridHelper);
+            }
+        });
+
+        // --- CANVAS (TRIM) SETUP ---
+        const drawCanvas = document.getElementById('draw-canvas');
+        const ctx = drawCanvas.getContext('2d');
+        let isDrawingMode = false;
+        let isDrawing = false;
+        let drawPoints = [];
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            drawCanvas.width = window.innerWidth;
+            drawCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', onWindowResize);
+        onWindowResize();
+
+        // --- STATE ---
+        let mainMesh = null;
+        let baseMesh = null;
+        let splintMesh = null;
+        
+        let splintMode = false;
+        let splintPoints = [];
+        let splintSpheres = [];
+        let splintLine = null;
+        let splintCurve = null;
+        
+        let ptrDownX = 0;
+        let ptrDownY = 0;
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        const showLoading = (msg) => {
+            document.getElementById('overlay').style.display = 'flex';
+            document.getElementById('overlay-text').innerText = msg;
+        };
+        const hideLoading = () => document.getElementById('overlay').style.display = 'none';
+
+        const updateStats = (status) => {
+            let tris = 0;
+            if (mainMesh) tris += mainMesh.geometry.attributes.position.count / 3;
+            if (baseMesh) tris += baseMesh.geometry.attributes.position.count / 3;
+            if (splintMesh) tris += splintMesh.geometry.attributes.position.count / 3;
+            document.getElementById('stat-tris').innerText = Math.floor(tris).toLocaleString();
+            if (status) document.getElementById('stat-status').innerText = status;
+        };
+
+        // --- 1. LOAD STL ---
+        document.getElementById('file-upload').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if(!file) return;
+            showLoading("Loading...");
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                let geo = new STLLoader().parse(event.target.result);
+                
+                if(geo.attributes.normal) geo.deleteAttribute('normal');
+                if(geo.attributes.uv) geo.deleteAttribute('uv');
+                if(geo.attributes.color) geo.deleteAttribute('color');
+                
+                geo = BufferGeometryUtils.mergeVertices(geo, 1e-4); 
+                geo.computeVertexNormals();
+                geo.center();
+
+                if (mainMesh) scene.remove(mainMesh);
+                if (baseMesh) scene.remove(baseMesh);
+                if (splintMesh) scene.remove(splintMesh);
+                clearSplintPath();
+                baseMesh = null;
+                splintMesh = null;
+                
+                mainMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xcccccc, side: THREE.DoubleSide }));
+                scene.add(mainMesh);
+                transformControl.attach(mainMesh);
+
+                document.getElementById('workflow-section').style.display = 'block';
+                document.getElementById('pre-trim-section').style.display = 'none';
+                document.getElementById('splint-section').style.display = 'none';
+                document.getElementById('base-section').style.display = 'none';
+                document.getElementById('export-section').style.display = 'none';
+                
+                // Reset mode buttons to default gray based on theme
+                document.getElementById('btn-mode-model').style.background = 'var(--btn-bg)';
+                document.getElementById('btn-mode-splint').style.background = 'var(--btn-bg)';
+
+                updateStats("Scan Loaded. Please orient and select workflow.");
+                hideLoading();
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // --- 1.5. WORKFLOW BRANCHING ---
+        const btnModeModel = document.getElementById('btn-mode-model');
+        const btnModeSplint = document.getElementById('btn-mode-splint');
+
+        function switchMode(mode) {
+            // Clean up scene before switching
+            if (baseMesh) { scene.remove(baseMesh); baseMesh.geometry.dispose(); baseMesh = null; }
+            if (splintMesh) { scene.remove(splintMesh); splintMesh.geometry.dispose(); splintMesh = null; }
+            clearSplintPath();
+            if (mainMesh) mainMesh.visible = true;
+
+            document.getElementById('pre-trim-section').style.display = 'block';
+            document.getElementById('export-section').style.display = 'block';
+            document.getElementById('depth-controls').style.display = 'none';
+
+            if (mode === 'model') {
+                btnModeModel.style.background = '#388e3c'; 
+                btnModeModel.style.color = '#ffffff'; 
+                btnModeSplint.style.background = 'var(--btn-bg)';
+                btnModeSplint.style.color = 'var(--btn-text)';
+                
+                document.getElementById('base-section').style.display = 'block';
+                document.getElementById('splint-section').style.display = 'none';
+                document.getElementById('export-target').value = 'model';
+                
+                updateStats("Model Mode Active");
+            } else if (mode === 'splint') {
+                btnModeSplint.style.background = '#388e3c'; 
+                btnModeSplint.style.color = '#ffffff'; 
+                btnModeModel.style.background = 'var(--btn-bg)';
+                btnModeModel.style.color = 'var(--btn-text)';
+                
+                document.getElementById('base-section').style.display = 'none';
+                document.getElementById('splint-section').style.display = 'block';
+                document.getElementById('export-target').value = 'splint';
+                
+                updateStats("Splint Mode Active");
+            }
+        }
+
+        btnModeModel.addEventListener('click', () => switchMode('model'));
+        btnModeSplint.addEventListener('click', () => switchMode('splint'));
+
+        // --- 2. FREEFORM TRIM ---
+        const btnDraw = document.getElementById('btn-draw');
+        const btnTrimExec = document.getElementById('btn-trim-exec');
+        const btnTrimClear = document.getElementById('btn-trim-clear');
+
+        btnDraw.addEventListener('click', () => {
+            if(!mainMesh) return;
+            isDrawingMode = !isDrawingMode;
+            orbit.enabled = !isDrawingMode;
+            
+            if (isDrawingMode) {
+                btnDraw.innerText = "Cancel Drawing";
+                btnDraw.style.background = "#e65100";
+                renderer.domElement.style.cursor = "crosshair";
+                drawCanvas.style.pointerEvents = "auto";
+                transformControl.detach();
+                if(splintMode) document.getElementById('btn-splint-points').click(); 
+            } else {
+                btnDraw.innerText = "Start Drawing";
+                btnDraw.style.background = "#1976d2";
+                renderer.domElement.style.cursor = "default";
+                drawCanvas.style.pointerEvents = "none";
+                clearDrawing();
+                transformControl.attach(mainMesh);
+            }
+        });
+
+        drawCanvas.addEventListener('mousedown', (e) => {
+            if(!isDrawingMode) return;
+            isDrawing = true;
+            drawPoints = [{x: e.clientX, y: e.clientY}];
+        });
+
+        drawCanvas.addEventListener('mousemove', (e) => {
+            if(!isDrawing) return;
+            drawPoints.push({x: e.clientX, y: e.clientY});
+            renderCanvas();
+        });
+
+        drawCanvas.addEventListener('mouseup', () => {
+            if(!isDrawing) return;
+            isDrawing = false;
+            if(drawPoints.length > 2) {
+                renderCanvas(true);
+                btnTrimExec.disabled = false;
+                btnTrimClear.disabled = false;
+            }
+        });
+
+        function renderCanvas(fill = false) {
+            ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+            if(drawPoints.length < 2) return;
+            
+            ctx.beginPath();
+            ctx.moveTo(drawPoints[0].x, drawPoints[0].y);
+            for(let i=1; i<drawPoints.length; i++) ctx.lineTo(drawPoints[i].x, drawPoints[i].y);
+            
+            if(fill) {
+                ctx.closePath();
+                ctx.fillStyle = "rgba(255, 0, 0, 0.25)";
+                ctx.fill();
+            }
+            ctx.strokeStyle = "#ff0000"; ctx.lineWidth = 2; ctx.stroke();
+        }
+
+        function clearDrawing() {
+            drawPoints = [];
+            ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+            btnTrimExec.disabled = true;
+            btnTrimClear.disabled = true;
+        }
+
+        btnTrimClear.addEventListener('click', clearDrawing);
+
+        function pointInPolygon(point, vs) {
+            let x = point[0], y = point[1], inside = false;
+            for (let i = 0, j = vs.length - 1; i < vs.length; j = i++) {
+                let xi = vs[i][0], yi = vs[i][1], xj = vs[j][0], yj = vs[j][1];
+                let intersect = ((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        btnTrimExec.addEventListener('click', async () => {
+            if(drawPoints.length < 3) return;
+            showLoading("Slicing Mesh...");
+            await new Promise(r => setTimeout(r, 50));
+
+            const mode = document.getElementById('trim-mode').value;
+            const polyNDC = drawPoints.map(p => [ (p.x / window.innerWidth) * 2 - 1, -(p.y / window.innerHeight) * 2 + 1 ]);
+
+            mainMesh.updateMatrixWorld();
+            camera.updateMatrixWorld();
+            
+            const geo = mainMesh.geometry;
+            const pos = geo.attributes.position;
+            const idx = geo.index ? geo.index.array : null;
+            const newPositions = [];
+            
+            const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+            const camInv = camera.matrixWorldInverse.clone();
+            const camProj = camera.projectionMatrix.clone();
+            const meshMat = mainMesh.matrixWorld.clone();
+            const totalTris = idx ? idx.length : pos.count;
+            
+            for(let i=0; i<totalTris; i+=3) {
+                const a = idx ? idx[i] : i; const b = idx ? idx[i+1] : i+1; const c = idx ? idx[i+2] : i+2;
+                vA.fromBufferAttribute(pos, a).applyMatrix4(meshMat).applyMatrix4(camInv);
+                vB.fromBufferAttribute(pos, b).applyMatrix4(meshMat).applyMatrix4(camInv);
+                vC.fromBufferAttribute(pos, c).applyMatrix4(meshMat).applyMatrix4(camInv);
+
+                let aIn = false, bIn = false, cIn = false;
+                if (vA.z < 0) { vA.applyMatrix4(camProj); aIn = pointInPolygon([vA.x, vA.y], polyNDC); }
+                if (vB.z < 0) { vB.applyMatrix4(camProj); bIn = pointInPolygon([vB.x, vB.y], polyNDC); }
+                if (vC.z < 0) { vC.applyMatrix4(camProj); cIn = pointInPolygon([vC.x, vC.y], polyNDC); }
+
+                const faceInSelection = (aIn || bIn || cIn);
+                if (mode === 'remove' && faceInSelection) continue; 
+                if (mode === 'keep' && !faceInSelection) continue;  
+
+                const lA = new THREE.Vector3().fromBufferAttribute(pos, a);
+                const lB = new THREE.Vector3().fromBufferAttribute(pos, b);
+                const lC = new THREE.Vector3().fromBufferAttribute(pos, c);
+                newPositions.push(lA.x, lA.y, lA.z,  lB.x, lB.y, lB.z,  lC.x, lC.y, lC.z);
+            }
+
+            let newGeo = new THREE.BufferGeometry();
+            newGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(newPositions), 3));
+            newGeo = BufferGeometryUtils.mergeVertices(newGeo, 1e-4);
+            newGeo.computeVertexNormals();
+
+            mainMesh.geometry.dispose();
+            mainMesh.geometry = newGeo;
+
+            if(baseMesh) { scene.remove(baseMesh); baseMesh.geometry.dispose(); baseMesh = null; document.getElementById('depth-controls').style.display = 'none'; }
+            if(splintMesh) { scene.remove(splintMesh); splintMesh.geometry.dispose(); splintMesh = null; }
+            clearSplintPath();
+
+            btnDraw.click(); 
+            updateStats("Mesh Trimmed");
+            hideLoading();
+        });
+
+
+        // --- 3. SPLINT GENERATION ---
+        const btnSplintPts = document.getElementById('btn-splint-points');
+        const btnSplintClr = document.getElementById('btn-splint-clear');
+        const btnSplintGen = document.getElementById('btn-splint-generate');
+
+        ['splint-width', 'splint-depth', 'splint-thick', 'splint-smooth'].forEach(id => {
+            document.getElementById(id).addEventListener('input', (e) => {
+                document.getElementById(id+'-val').innerText = parseFloat(e.target.value).toFixed(1);
+            });
+        });
+
+        function clearSplintPath() {
+            splintPoints = [];
+            splintSpheres.forEach(s => scene.remove(s));
+            splintSpheres = [];
+            if(splintLine) { scene.remove(splintLine); splintLine = null; }
+            btnSplintClr.disabled = true;
+            btnSplintGen.disabled = true;
+        }
+
+        btnSplintClr.addEventListener('click', clearSplintPath);
+
+        btnSplintPts.addEventListener('click', () => {
+            if(!mainMesh) return;
+            splintMode = !splintMode;
+            if (splintMode) {
+                btnSplintPts.innerText = "Stop Placing";
+                btnSplintPts.style.background = "#e65100";
+                btnSplintPts.style.color = "#ffffff";
+                renderer.domElement.style.cursor = "crosshair";
+                transformControl.detach();
+                if (isDrawingMode) btnDraw.click();
+            } else {
+                btnSplintPts.innerText = "Place Path Points";
+                btnSplintPts.style.background = "#1976d2";
+                btnSplintPts.style.color = "#ffffff";
+                renderer.domElement.style.cursor = "default";
+                transformControl.attach(mainMesh);
+            }
+        });
+
+        window.addEventListener('pointerdown', (e) => {
+            ptrDownX = e.clientX;
+            ptrDownY = e.clientY;
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if(e.target.tagName !== 'CANVAS' || !splintMode || !mainMesh || e.button !== 0) return;
+            
+            const dist = Math.hypot(e.clientX - ptrDownX, e.clientY - ptrDownY);
+            if (dist > 5) return; 
+            
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            
+            const intersects = raycaster.intersectObject(mainMesh);
+            if(intersects.length > 0) {
+                const pt = intersects[0].point;
+                splintPoints.push(pt);
+                
+                const s = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), new THREE.MeshBasicMaterial({color: 0x00ff00}));
+                s.position.copy(pt);
+                scene.add(s);
+                splintSpheres.push(s);
+                
+                if(splintLine) { scene.remove(splintLine); }
+                if(splintPoints.length >= 2) {
+                    splintCurve = new THREE.CatmullRomCurve3(splintPoints);
+                    const lineGeo = new THREE.BufferGeometry().setFromPoints(splintCurve.getPoints(splintPoints.length * 10));
+                    splintLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({color: 0x00ff00, linewidth: 2}));
+                    scene.add(splintLine);
+                    btnSplintGen.disabled = false;
+                }
+                btnSplintClr.disabled = false;
+            }
+        });
+
+        btnSplintGen.addEventListener('click', async () => {
+            if(!splintCurve) return;
+            showLoading("Extracting & Smoothing Margin...");
+            await new Promise(r => setTimeout(r, 50));
+
+            if(splintMesh) { scene.remove(splintMesh); splintMesh.geometry.dispose(); splintMesh = null; }
+
+            const curvePoints = splintCurve.getSpacedPoints(300); 
+            const width = parseFloat(document.getElementById('splint-width').value);
+            const depthCutoff = parseFloat(document.getElementById('splint-depth').value);
+            const thickness = parseFloat(document.getElementById('splint-thick').value);
+            const smoothIters = parseInt(document.getElementById('splint-smooth').value);
+            const widthSq = width * width;
+            const cementGap = 0.1;
+
+            mainMesh.updateMatrixWorld();
+            const pos = mainMesh.geometry.attributes.position;
+            const ind = mainMesh.geometry.index.array;
+            
+            const selectedVerts = new Uint8Array(pos.count);
+            const v = new THREE.Vector3();
+            
+            for(let i=0; i<pos.count; i++) {
+                v.fromBufferAttribute(pos, i).applyMatrix4(mainMesh.matrixWorld);
+                let minDistSq = Infinity;
+                let closestY = 0;
+                
+                for(let j=0; j<curvePoints.length; j++) {
+                    const d = v.distanceToSquared(curvePoints[j]);
+                    if(d < minDistSq) {
+                        minDistSq = d;
+                        closestY = curvePoints[j].y;
+                    }
+                }
+                
+                const verticalDrop = closestY - v.y;
+                if(minDistSq <= widthSq && verticalDrop <= depthCutoff) {
+                    selectedVerts[i] = 1;
+                }
+            }
+
+            const innerInd = [];
+            for(let i=0; i<ind.length; i+=3) {
+                const a = ind[i], b = ind[i+1], c = ind[i+2];
+                if(selectedVerts[a] && selectedVerts[b] && selectedVerts[c]) {
+                    innerInd.push(a, b, c);
+                }
+            }
+
+            if(innerInd.length === 0) {
+                alert("Splint generation failed: No mesh found under the path. Check parameters or placement.");
+                hideLoading();
+                return;
+            }
+
+            const newPosRaw = [];
+            const indexMap = new Map();
+            let newIdxCounter = 0;
+
+            const getNewIdx = (old) => {
+                if(!indexMap.has(old)) {
+                    indexMap.set(old, newIdxCounter);
+                    v.fromBufferAttribute(pos, old).applyMatrix4(mainMesh.matrixWorld);
+                    newPosRaw.push(v.x, v.y, v.z);
+                    newIdxCounter++;
+                }
+                return indexMap.get(old);
+            };
+
+            const finalInd = [];
+            for(let i=0; i<innerInd.length; i++) finalInd.push(getNewIdx(innerInd[i]));
+
+            const adj = new Array(newIdxCounter).fill().map(()=>new Set());
+            const edgeMap = new Map();
+            
+            for(let i=0; i<finalInd.length; i+=3) {
+                const a=finalInd[i], b=finalInd[i+1], c=finalInd[i+2];
+                adj[a].add(b); adj[a].add(c);
+                adj[b].add(a); adj[b].add(c);
+                adj[c].add(a); adj[c].add(b);
+
+                const e1=`${a}_${b}`, e2=`${b}_${c}`, e3=`${c}_${a}`;
+                const r1=`${b}_${a}`, r2=`${c}_${b}`, r3=`${a}_${c}`;
+                
+                if(edgeMap.has(r1)) edgeMap.delete(r1); else edgeMap.set(e1, [a,b]);
+                if(edgeMap.has(r2)) edgeMap.delete(r2); else edgeMap.set(e2, [b,c]);
+                if(edgeMap.has(r3)) edgeMap.delete(r3); else edgeMap.set(e3, [c,a]);
+            }
+
+            const isBoundary = new Uint8Array(newIdxCounter);
+            const bndAdj = new Array(newIdxCounter).fill().map(()=>[]);
+            for(let [key, [u, v]] of edgeMap) { 
+                isBoundary[u] = 1; isBoundary[v] = 1; 
+                bndAdj[u].push(v); bndAdj[v].push(u);
+            }
+
+            const marginSmoothIters = 20;
+            for(let iter=0; iter<marginSmoothIters; iter++) {
+                const tempPos = new Float32Array(newPosRaw);
+                for(let i=0; i<newIdxCounter; i++) {
+                    if(isBoundary[i]) {
+                        if(bndAdj[i].length === 2) {
+                            const n1 = bndAdj[i][0], n2 = bndAdj[i][1];
+                            let mx = (newPosRaw[n1*3] + newPosRaw[n2*3]) / 2;
+                            let my = (newPosRaw[n1*3+1] + newPosRaw[n2*3+1]) / 2;
+                            let mz = (newPosRaw[n1*3+2] + newPosRaw[n2*3+2]) / 2;
+                            tempPos[i*3]   += (mx - newPosRaw[i*3]) * 0.6;
+                            tempPos[i*3+1] += (my - newPosRaw[i*3+1]) * 0.6;
+                            tempPos[i*3+2] += (mz - newPosRaw[i*3+2]) * 0.6;
+                        }
+                    } else {
+                        let isNearBoundary = false;
+                        for(let n of adj[i]) { if(isBoundary[n]) { isNearBoundary = true; break; } }
+                        if(isNearBoundary) {
+                            let nx=0, ny=0, nz=0, count=0;
+                            for(let n of adj[i]) {
+                                nx+=newPosRaw[n*3]; ny+=newPosRaw[n*3+1]; nz+=newPosRaw[n*3+2]; count++;
+                            }
+                            tempPos[i*3]   += ((nx/count) - newPosRaw[i*3]) * 0.3;
+                            tempPos[i*3+1] += ((ny/count) - newPosRaw[i*3+1]) * 0.3;
+                            tempPos[i*3+2] += ((nz/count) - newPosRaw[i*3+2]) * 0.3;
+                        }
+                    }
+                }
+                for(let i=0; i<newPosRaw.length; i++) newPosRaw[i] = tempPos[i];
+            }
+
+            const tempGeo = new THREE.BufferGeometry();
+            tempGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(newPosRaw), 3));
+            tempGeo.setIndex(finalInd);
+            tempGeo.computeVertexNormals();
+            const rawNormals = tempGeo.attributes.normal.array;
+
+            const smoothNormals = new Float32Array(rawNormals);
+            for(let iter=0; iter<5; iter++) {
+                const tempN = new Float32Array(smoothNormals);
+                for(let i=0; i<newIdxCounter; i++) {
+                    const neighbors = Array.from(adj[i]);
+                    if(neighbors.length === 0) continue;
+                    let nx=0, ny=0, nz=0;
+                    for(let n of neighbors) {
+                        nx += smoothNormals[n*3]; ny += smoothNormals[n*3+1]; nz += smoothNormals[n*3+2];
+                    }
+                    let len = Math.hypot(nx, ny, nz);
+                    if(len > 1e-6) {
+                        tempN[i*3] = nx/len; tempN[i*3+1] = ny/len; tempN[i*3+2] = nz/len;
+                    }
+                }
+                smoothNormals.set(tempN);
+            }
+
+            const innerPos = new Float32Array(newPosRaw.length);
+            const outerPos = new Float32Array(newPosRaw.length);
+            
+            for(let i=0; i<newPosRaw.length; i+=3) {
+                let nx = smoothNormals[i], ny = smoothNormals[i+1], nz = smoothNormals[i+2];
+                innerPos[i]   = newPosRaw[i]   + nx * cementGap;
+                innerPos[i+1] = newPosRaw[i+1] + ny * cementGap;
+                innerPos[i+2] = newPosRaw[i+2] + nz * cementGap;
+                
+                outerPos[i]   = innerPos[i]   + nx * thickness;
+                outerPos[i+1] = innerPos[i+1] + ny * thickness;
+                outerPos[i+2] = innerPos[i+2] + nz * thickness;
+            }
+
+            for(let iter=0; iter<2; iter++) {
+                const tempIn = new Float32Array(innerPos);
+                for(let i=0; i<newIdxCounter; i++) {
+                    if(isBoundary[i]) continue;
+                    const neighbors = Array.from(adj[i]);
+                    let nx=0, ny=0, nz=0;
+                    for(let n of neighbors) {
+                        nx += innerPos[n*3]; ny += innerPos[n*3+1]; nz += innerPos[n*3+2];
+                    }
+                    tempIn[i*3]   = innerPos[i*3]*0.5 + (nx / neighbors.length)*0.5;
+                    tempIn[i*3+1] = innerPos[i*3+1]*0.5 + (ny / neighbors.length)*0.5;
+                    tempIn[i*3+2] = innerPos[i*3+2]*0.5 + (nz / neighbors.length)*0.5;
+                }
+                innerPos.set(tempIn);
+            }
+
+            for(let iter=0; iter<smoothIters; iter++) {
+                const tempOut = new Float32Array(outerPos);
+                for(let i=0; i<newIdxCounter; i++) {
+                    if(isBoundary[i]) {
+                        if(bndAdj[i].length > 0) {
+                            let nx=0, ny=0, nz=0;
+                            for(let n of bndAdj[i]) {
+                                nx += outerPos[n*3]; ny += outerPos[n*3+1]; nz += outerPos[n*3+2];
+                            }
+                            tempOut[i*3]   = outerPos[i*3]*0.3 + (nx/bndAdj[i].length)*0.7;
+                            tempOut[i*3+1] = outerPos[i*3+1]*0.3 + (ny/bndAdj[i].length)*0.7;
+                            tempOut[i*3+2] = outerPos[i*3+2]*0.3 + (nz/bndAdj[i].length)*0.7;
+                        }
+                    } else {
+                        const neighbors = Array.from(adj[i]);
+                        if(neighbors.length === 0) continue;
+                        let nx=0, ny=0, nz=0;
+                        for(let n of neighbors) {
+                            nx += outerPos[n*3]; ny += outerPos[n*3+1]; nz += outerPos[n*3+2];
+                        }
+                        tempOut[i*3]   = nx / neighbors.length;
+                        tempOut[i*3+1] = ny / neighbors.length;
+                        tempOut[i*3+2] = nz / neighbors.length;
+                    }
+                }
+                outerPos.set(tempOut);
+            }
+
+            const totalPos = new Float32Array(innerPos.length + outerPos.length);
+            totalPos.set(innerPos, 0);
+            totalPos.set(outerPos, innerPos.length);
+
+            const solidInd = [];
+            for(let i=0; i<finalInd.length; i+=3) solidInd.push(finalInd[i], finalInd[i+2], finalInd[i+1]);
+            
+            const N = newIdxCounter;
+            for(let i=0; i<finalInd.length; i+=3) solidInd.push(finalInd[i]+N, finalInd[i+1]+N, finalInd[i+2]+N);
+            
+            for(let [key, [u, v]] of edgeMap) {
+                solidInd.push(u+N, v, u);
+                solidInd.push(u+N, v+N, v);
+            }
+
+            const splintGeo = new THREE.BufferGeometry();
+            splintGeo.setAttribute('position', new THREE.BufferAttribute(totalPos, 3));
+            splintGeo.setIndex(solidInd);
+            splintGeo.computeVertexNormals();
+
+            splintMesh = new THREE.Mesh(splintGeo, new THREE.MeshStandardMaterial({
+                color: 0x64b5f6, side: THREE.DoubleSide
+            }));
+            
+            if(splintMode) btnSplintPts.click();
+            mainMesh.visible = false;
+            splintSpheres.forEach(s => s.visible = false);
+            if(splintLine) splintLine.visible = false;
+
+            scene.add(splintMesh);
+            updateStats("Splint Generated");
+            hideLoading();
+        });
+
+
+        // --- 4. GENERATE SOLID WATERTIGHT BASE ---
+        document.getElementById('process-btn').addEventListener('click', async () => {
+            if(!mainMesh) return;
+            mainMesh.visible = true; 
+            if(splintMesh) splintMesh.visible = false;
+
+            transformControl.detach();
+            showLoading("Extracting Manifold Boundary...");
+            await new Promise(r => setTimeout(r, 50));
+
+            mainMesh.updateMatrixWorld();
+            mainMesh.geometry.applyMatrix4(mainMesh.matrixWorld);
+            mainMesh.position.set(0,0,0);
+            mainMesh.rotation.set(0,0,0);
+            mainMesh.updateMatrixWorld();
+
+            const geo = mainMesh.geometry;
+            geo.computeBoundingBox();
+            let scanBBoxLocal = geo.boundingBox;
+            let cx = (scanBBoxLocal.max.x + scanBBoxLocal.min.x) / 2;
+            let cz = (scanBBoxLocal.max.z + scanBBoxLocal.min.z) / 2;
+
+            const index = geo.index.array;
+            const edgeMap = new Map();
+            for(let i=0; i<index.length; i+=3) {
+                const a = index[i], b = index[i+1], c = index[i+2];
+                const e1 = `${a}_${b}`, e2 = `${b}_${c}`, e3 = `${c}_${a}`;
+                const r1 = `${b}_${a}`, r2 = `${c}_${b}`, r3 = `${a}_${c}`;
+                if (edgeMap.has(r1)) edgeMap.delete(r1); else edgeMap.set(e1, [a,b]);
+                if (edgeMap.has(r2)) edgeMap.delete(r2); else edgeMap.set(e2, [b,c]);
+                if (edgeMap.has(r3)) edgeMap.delete(r3); else edgeMap.set(e3, [c,a]);
+            }
+
+            const nextMap = new Map();
+            Array.from(edgeMap.values()).forEach(([u, v]) => nextMap.set(u, v));
+
+            const visited = new Set();
+            let largestLoopIndices = [];
+            for (let startNode of nextMap.keys()) {
+                if (visited.has(startNode)) continue;
+                const currentLoop = [];
+                let curr = startNode;
+                while(curr !== undefined && !visited.has(curr)){
+                    visited.add(curr); currentLoop.push(curr); curr = nextMap.get(curr);
+                }
+                if (currentLoop.length > largestLoopIndices.length) largestLoopIndices = currentLoop;
+            }
+
+            document.getElementById('depth-controls').style.display = 'block';
+
+            function updateBaseGeometry() {
+                if(!scanBBoxLocal || largestLoopIndices.length === 0) return;
+                const depth = parseFloat(document.getElementById('depth-slider').value);
+                const yMin = scanBBoxLocal.min.y - depth;
+                gridHelper.position.y = yMin;
+
+                const pos = mainMesh.geometry.attributes.position;
+                const wV = [], fV = [];
+                
+                for(let i=0; i<largestLoopIndices.length; i++) {
+                    const u = largestLoopIndices[i];
+                    const v = largestLoopIndices[(i+1) % largestLoopIndices.length];
+                    const x1 = pos.getX(u), y1 = pos.getY(u), z1 = pos.getZ(u);
+                    const x2 = pos.getX(v), y2 = pos.getY(v), z2 = pos.getZ(v);
+                    wV.push(x1,y1,z1, x1,yMin,z1, x2,yMin,z2);
+                    wV.push(x1,y1,z1, x2,yMin,z2, x2,y2,z2);
+                    fV.push(x2, yMin, z2,  x1, yMin, z1,  cx, yMin, cz);
+                }
+
+                if(baseMesh) { baseMesh.geometry.dispose(); scene.remove(baseMesh); }
+                const bg = new THREE.BufferGeometry();
+                bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...wV, ...fV]), 3));
+                bg.computeVertexNormals();
+                baseMesh = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: 0x88bb88, side: THREE.DoubleSide }));
+                scene.add(baseMesh);
+                updateStats("Solid Base Generated");
+            }
+
+            document.getElementById('depth-slider').oninput = (e) => {
+                document.getElementById('depth-val').innerText = e.target.value;
+                updateBaseGeometry();
+            };
+            
+            updateBaseGeometry();
+            hideLoading();
+        });
+
+        // --- 5. EXPORT MANIFOLD SOLID ---
+        document.getElementById('export-btn').addEventListener('click', async () => {
+            showLoading("Fusing & Compiling File...");
+            await new Promise(r => setTimeout(r, 50));
+
+            try {
+                const target = document.getElementById('export-target').value;
+                const tolerance = parseFloat(document.getElementById('quality-select').value);
+                
+                let meshesToExport = [];
+                let exportFileName = 'dental_solid_ready.stl';
+                
+                if(target === 'splint' && splintMesh) {
+                    meshesToExport.push(splintMesh.geometry.clone());
+                    exportFileName = 'dental_splint.stl';
+                } 
+                else if (target === 'model' && mainMesh) {
+                    let g = mainMesh.geometry.clone();
+                    if(g.index) g = g.toNonIndexed();
+                    meshesToExport.push(g);
+                    if (baseMesh) {
+                        let b = baseMesh.geometry.clone();
+                        if(b.index) b = b.toNonIndexed();
+                        meshesToExport.push(b);
+                    }
+                    exportFileName = 'dental_model.stl';
+                }
+                else if (target === 'both') {
+                    if (splintMesh) meshesToExport.push(splintMesh.geometry.clone());
+                    if (mainMesh) {
+                        let g = mainMesh.geometry.clone();
+                        if(g.index) g = g.toNonIndexed();
+                        meshesToExport.push(g);
+                    }
+                    if (baseMesh) {
+                        let b = baseMesh.geometry.clone();
+                        if(b.index) b = b.toNonIndexed();
+                        meshesToExport.push(b);
+                    }
+                    exportFileName = 'dental_combined.stl';
+                }
+
+                if(meshesToExport.length === 0) throw new Error("Nothing to export. Did you generate the geometry?");
+
+                meshesToExport.forEach(g => {
+                    for(let n in g.attributes) if(n !== 'position') g.deleteAttribute(n);
+                });
+
+                let combined = BufferGeometryUtils.mergeGeometries(meshesToExport, false);
+                combined = BufferGeometryUtils.mergeVertices(combined, tolerance > 0 ? tolerance : 1e-4);
+                combined.computeVertexNormals();
+
+                const buffer = writeBinarySTLSafe(combined);
+                const blob = new Blob([buffer], { type: 'application/octet-stream' });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = exportFileName;
+                link.click();
+            } catch(e) { alert("Export Failed: " + e.message); }
+            hideLoading();
+        });
+
+        function writeBinarySTLSafe(geometry) {
+            let geo = geometry;
+            if(!geo.index) geo = BufferGeometryUtils.mergeVertices(geo, 1e-4);
+            const pos = geo.attributes.position;
+            const ind = geo.index.array;
+            let tris = 0;
+            const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
+            const ab = new THREE.Vector3(), cb = new THREE.Vector3(), n = new THREE.Vector3();
+
+            for(let i=0; i<ind.length; i+=3) {
+                const a = ind[i], b = ind[i+1], c = ind[i+2];
+                if(a === b || a === c || b === c) continue;
+                v1.fromBufferAttribute(pos, a); v2.fromBufferAttribute(pos, b); v3.fromBufferAttribute(pos, c);
+                ab.subVectors(v2, v1); cb.subVectors(v3, v2); n.crossVectors(ab, cb);
+                if (n.lengthSq() > 1e-12) tris++;
+            }
+
+            const buffer = new ArrayBuffer(84 + tris * 50);
+            const view = new DataView(buffer);
+            view.setUint32(80, tris, true);
+            let offset = 84;
+            
+            for(let i=0; i<ind.length; i+=3) {
+                const a = ind[i], b = ind[i+1], c = ind[i+2];
+                if(a === b || a === c || b === c) continue;
+                v1.fromBufferAttribute(pos, a); v2.fromBufferAttribute(pos, b); v3.fromBufferAttribute(pos, c);
+                ab.subVectors(v2, v1); cb.subVectors(v3, v2); n.crossVectors(ab, cb);
+                if (n.lengthSq() <= 1e-12) continue;
+                
+                n.normalize();
+                view.setFloat32(offset, n.x, true); offset+=4;
+                view.setFloat32(offset, n.y, true); offset+=4;
+                view.setFloat32(offset, n.z, true); offset+=4;
+                view.setFloat32(offset, v1.x, true); offset+=4;
+                view.setFloat32(offset, v1.y, true); offset+=4;
+                view.setFloat32(offset, v1.z, true); offset+=4;
+                view.setFloat32(offset, v2.x, true); offset+=4;
+                view.setFloat32(offset, v2.y, true); offset+=4;
+                view.setFloat32(offset, v2.z, true); offset+=4;
+                view.setFloat32(offset, v3.x, true); offset+=4;
+                view.setFloat32(offset, v3.y, true); offset+=4;
+                view.setFloat32(offset, v3.z, true); offset+=4;
+                offset+=2;
+            }
+            return buffer;
+        }
+
+        function animate() { 
+            requestAnimationFrame(animate); 
+            orbit.update();
+            renderer.render(scene, camera); 
+        }
+        animate();
+    </script>
+</body>
+</html>
